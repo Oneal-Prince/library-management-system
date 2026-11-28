@@ -2,29 +2,39 @@
 
 ## Project Overview
 
-The Library Management System is a backend application designed to manage a library's book catalog using NestJS, Prisma ORM, and PostgreSQL.
+The Library Management System is a backend REST API built with NestJS, Prisma ORM, and PostgreSQL.
 
-The system organizes books into genres and supports different user roles, including patrons and librarians.
+It manages a library's book catalog, organizes books by genre, and provides authentication and role-based access control for patrons and librarians.
 
 ## Technologies Used
 
 - **NestJS** – Backend application framework.
-- **Prisma ORM** – Database modeling and management.
+- **Prisma ORM** – Database modeling and database access.
 - **PostgreSQL** – Relational database.
 - **TypeScript** – Programming language.
 - **Node.js** – JavaScript runtime.
+- **JWT** – Authentication.
+- **bcrypt** – Password hashing.
+- **class-validator** – Request validation.
 
 ## Project Structure
 
 ```text
-library-management-system/
+library/
 ├── api/
 │   ├── prisma/
+│   │   ├── migrations/
 │   │   ├── schema.prisma
 │   │   └── seed.ts
 │   ├── src/
-│   │   └── prisma/
-│   │       └── prisma.service.ts
+│   │   ├── auth/
+│   │   ├── books/
+│   │   ├── genres/
+│   │   ├── prisma/
+│   │   ├── app.module.ts
+│   │   └── main.ts
+│   ├── docs/
+│   │   └── postman_collection.json
 │   ├── .env.example
 │   └── package.json
 └── README.md
@@ -34,35 +44,42 @@ library-management-system/
 
 ### 1. User
 
-The User model stores information about library users.
+Stores library user information.
 
 Fields include:
+
 - id
 - name
 - email
 - password
 - role
 - createdAt
+- updatedAt
 
-The Role enum defines two possible user roles:
+The Role enum defines two roles:
 
 - `PATRON`: A library member.
 - `LIBRARIAN`: A library staff member.
 
+Passwords are hashed using bcrypt before being stored.
+
 ### 2. Genre
 
-The Genre model stores book categories, such as Fiction, Science, Technology, and History.
+Stores book categories, such as Fiction, Science, Technology, and History.
 
 Each genre can contain multiple books.
 
 ### 3. Book
 
-The Book model stores information about individual books.
+Stores information about individual books.
 
 Fields include:
+
 - id
 - title
 - author
+- isbn
+- totalCopies
 - description
 - publishedAt
 - available
@@ -77,7 +94,7 @@ I chose to create a separate Genre model instead of embedding genre information 
 
 This follows relational database design principles and avoids unnecessary duplication of genre information.
 
-For example, instead of storing the genre name repeatedly in every book record, each book stores a `genreId` that references the Genre table.
+Instead of storing the genre name repeatedly in every book record, each book stores a `genreId` that references the Genre table.
 
 This approach provides several advantages:
 
@@ -87,6 +104,47 @@ This approach provides several advantages:
 4. **Easy maintenance:** Updating a genre name does not require updating every associated book.
 
 The relationship is one-to-many: one genre can have many books, while each book belongs to one genre.
+
+## API Features
+
+### Authentication
+
+- User registration.
+- User login.
+- Password hashing with bcrypt.
+- JWT-based authentication.
+
+### Genre Management
+
+- Create a genre.
+- Retrieve all genres.
+- Retrieve a genre by ID.
+- Update a genre.
+- Delete a genre.
+
+### Book Management
+
+- Create a book.
+- Retrieve all books.
+- Retrieve a book by ID.
+- Update a book.
+- Delete a book.
+- Search books by title or author.
+- Filter books by genre.
+- Paginate book results.
+
+### Authorization
+
+The API uses role-based access control:
+
+| Operation | Patron | Librarian |
+|---|---|---|
+| View books | Allowed | Allowed |
+| Create books | Denied | Allowed |
+| Update books | Denied | Allowed |
+| Delete books | Denied | Allowed |
+
+Protected book operations require a valid JWT access token and the LIBRARIAN role.
 
 ## Database Setup
 
@@ -103,18 +161,19 @@ npm install
 
 Create a `.env` file inside the `api` directory.
 
-Add your PostgreSQL connection string:
+Use `.env.example` as a reference and configure:
 
 ```env
 DATABASE_URL="your_postgresql_connection_string"
+JWT_SECRET="your_secure_jwt_secret"
 ```
 
-Use `.env.example` as a reference for the required environment variable.
+Do not commit your real `.env` file or credentials to Git.
 
 ### 3. Run database migrations
 
 ```bash
-npx prisma migrate dev --name init
+npx prisma migrate dev
 ```
 
 ### 4. Generate Prisma Client
@@ -137,15 +196,31 @@ The seed script populates the database with at least four genres and fifteen boo
 npm run start:dev
 ```
 
+The API runs at:
+
+```text
+http://localhost:3000
+```
+
 ## Prisma vs Document Databases
 
-One thing I found different when modeling with Prisma compared to a document database is how relationships are represented.
+One difference between Prisma with PostgreSQL and a document database is how relationships are represented.
 
 In Prisma with PostgreSQL, related information can be stored in separate tables and connected using foreign keys and relations.
 
 In a document database such as MongoDB, related information can instead be embedded inside documents.
 
-For this project, using relational models makes it easier to maintain consistent genre information and manage relationships between books and genres.
+For this project, relational models make it easier to maintain consistent genre information and manage relationships between books and genres.
+
+## API Testing
+
+The Postman collection is available at:
+
+```text
+api/docs/postman_collection.json
+```
+
+It contains requests for authentication, genre management, book management, searching, filtering, and pagination.
 
 ## Author
 
