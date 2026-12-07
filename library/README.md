@@ -2,11 +2,15 @@
 
 ## Project Overview
 
-The Library Management System is a backend REST API built with NestJS, Prisma ORM, and PostgreSQL.
+The Library Management System is a full-stack application consisting of a REST API backend and a React frontend.
 
-It manages a library's book catalog, organizes books by genre, and provides authentication and role-based access control for patrons and librarians.
+The backend is built with NestJS, Prisma ORM, and PostgreSQL. The frontend is built with React and Vite.
+
+The application manages a library's book catalog, organizes books by genre, provides authentication and role-based access control for patrons and librarians, and offers an interactive interface for browsing and searching books.
 
 ## Technologies Used
+
+### Backend
 
 - **NestJS** – Backend application framework.
 - **Prisma ORM** – Database modeling and database access.
@@ -16,6 +20,15 @@ It manages a library's book catalog, organizes books by genre, and provides auth
 - **JWT** – Authentication.
 - **bcrypt** – Password hashing.
 - **class-validator** – Request validation.
+
+### Frontend
+
+- **React** – Frontend user interface library.
+- **Vite** – Frontend development and build tool.
+- **React Router DOM** – Client-side navigation and routing.
+- **JavaScript** – Frontend programming language.
+- **CSS** – Styling and responsive design.
+- **Fetch API** – Communication between the frontend and backend.
 
 ## Project Structure
 
@@ -37,6 +50,24 @@ library/
 │   │   └── postman_collection.json
 │   ├── .env.example
 │   └── package.json
+│
+├── client/
+│   ├── src/
+│   │   ├── components/
+│   │   │   ├── BookCard.jsx
+│   │   │   ├── BookGrid.jsx
+│   │   │   ├── GenreFilter.jsx
+│   │   │   └── SearchBar.jsx
+│   │   ├── pages/
+│   │   │   ├── HomePage.jsx
+│   │   │   └── BookDetail.jsx
+│   │   ├── App.jsx
+│   │   ├── main.jsx
+│   │   └── index.css
+│   ├── .env
+│   ├── package.json
+│   └── index.html
+│
 └── README.md
 ```
 
@@ -146,6 +177,47 @@ The API uses role-based access control:
 
 Protected book operations require a valid JWT access token and the LIBRARIAN role.
 
+## Frontend Features
+
+The frontend provides an interactive and responsive interface for browsing the library catalog.
+
+### Book Catalog
+
+- Displays books in reusable book cards.
+- Shows book titles, authors, genres, ISBNs, copy counts, and availability.
+- Uses a responsive grid layout.
+
+### Search Functionality
+
+- Search books by title or author.
+- Implements debounced search to reduce unnecessary API requests.
+- Updates the displayed books based on search results.
+
+### Genre Filtering
+
+- Retrieves available genres from the backend.
+- Filters books by selected genre.
+- Supports combining genre filtering with search.
+
+### Pagination
+
+- Displays books in paginated results.
+- Provides Previous and Next navigation.
+- Resets pagination when search terms or genre selections change.
+
+### Book Details
+
+- Provides an individual details page for each book.
+- Displays full book information, including description and availability.
+- Uses React Router to navigate between the catalog and book details.
+
+### User Experience
+
+- Loading indicators while fetching books.
+- Error messages when requests fail.
+- Empty-result messages when no books match the search.
+- Responsive layouts for desktop, tablet, and mobile screens.
+
 ## Database Setup
 
 ### 1. Install dependencies
@@ -190,7 +262,7 @@ npx prisma db seed
 
 The seed script populates the database with at least four genres and fifteen books.
 
-### 6. Start the application
+### 6. Start the backend application
 
 ```bash
 npm run start:dev
@@ -201,6 +273,85 @@ The API runs at:
 ```text
 http://localhost:3000
 ```
+
+## Frontend Setup
+
+### 1. Navigate to the client directory
+
+From the project root:
+
+```bash
+cd client
+```
+
+### 2. Install dependencies
+
+```bash
+npm install
+```
+
+### 3. Configure environment variables
+
+Create a `.env` file inside the `client` directory:
+
+```env
+VITE_API_URL=http://localhost:3000
+```
+
+This variable specifies the URL of the backend API.
+
+### 4. Start the frontend application
+
+```bash
+npm run dev
+```
+
+The frontend runs at:
+
+```text
+http://localhost:5173
+```
+
+## Running the Full Application
+
+To run the complete application:
+
+1. Start PostgreSQL.
+2. Start the NestJS backend in one terminal.
+3. Start the React frontend in another terminal.
+4. Open `http://localhost:5173` in your browser.
+
+Backend terminal:
+
+```bash
+cd api
+npm run start:dev
+```
+
+Frontend terminal:
+
+```bash
+cd client
+npm run dev
+```
+
+## Production Build
+
+Build the backend:
+
+```bash
+cd api
+npm run build
+```
+
+Build the frontend:
+
+```bash
+cd client
+npm run build
+```
+
+The frontend production files are generated in the `client/dist` directory.
 
 ## Prisma vs Document Databases
 
