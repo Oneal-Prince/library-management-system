@@ -6,12 +6,11 @@ The Library Management System is a full-stack application consisting of a REST A
 
 The backend is built with NestJS, Prisma ORM, and PostgreSQL. The frontend is built with React and Vite.
 
-The application manages a library's book catalog, organizes books by genre, provides authentication and role-based access control for patrons and librarians, and offers an interactive interface for browsing and searching books.
+The application manages a library's book catalog, organizes books by genre, provides authentication and role-based access control for patrons and librarians, supports reading list management, and includes a space booking feature.
 
 ## Technologies Used
 
 ### Backend
-
 - **NestJS** – Backend application framework.
 - **Prisma ORM** – Database modeling and database access.
 - **PostgreSQL** – Relational database.
@@ -22,7 +21,6 @@ The application manages a library's book catalog, organizes books by genre, prov
 - **class-validator** – Request validation.
 
 ### Frontend
-
 - **React** – Frontend user interface library.
 - **Vite** – Frontend development and build tool.
 - **React Router DOM** – Client-side navigation and routing.
@@ -43,6 +41,7 @@ library/
 │   │   ├── auth/
 │   │   ├── books/
 │   │   ├── genres/
+│   │   ├── bookings/
 │   │   ├── prisma/
 │   │   ├── app.module.ts
 │   │   └── main.ts
@@ -57,14 +56,21 @@ library/
 │   │   │   ├── BookCard.jsx
 │   │   │   ├── BookGrid.jsx
 │   │   │   ├── GenreFilter.jsx
-│   │   │   └── SearchBar.jsx
+│   │   │   ├── SearchBar.jsx
+│   │   │   ├── Navbar.jsx
+│   │   │   └── ProtectedRoute.jsx
+│   │   ├── context/
+│   │   │   └── ReadingListContext.jsx
 │   │   ├── pages/
 │   │   │   ├── HomePage.jsx
-│   │   │   └── BookDetail.jsx
+│   │   │   ├── BookDetail.jsx
+│   │   │   ├── LoginPage.jsx
+│   │   │   ├── RegisterPage.jsx
+│   │   │   └── SpaceBookingPage.jsx
 │   │   ├── App.jsx
 │   │   ├── main.jsx
 │   │   └── index.css
-│   ├── .env
+│   ├── .env.example
 │   ├── package.json
 │   └── index.html
 │
@@ -78,7 +84,6 @@ library/
 Stores library user information.
 
 Fields include:
-
 - id
 - name
 - email
@@ -88,7 +93,6 @@ Fields include:
 - updatedAt
 
 The Role enum defines two roles:
-
 - `PATRON`: A library member.
 - `LIBRARIAN`: A library staff member.
 
@@ -105,7 +109,6 @@ Each genre can contain multiple books.
 Stores information about individual books.
 
 Fields include:
-
 - id
 - title
 - author
@@ -118,6 +121,21 @@ Fields include:
 - createdAt
 
 Each book belongs to one genre through the `genreId` foreign key.
+
+### 4. SpaceBooking
+
+Stores space booking information for authenticated users.
+
+Fields include:
+- id
+- space
+- date
+- startTime
+- endTime
+- userId
+- createdAt
+
+Each booking belongs to a user through the `userId` relationship.
 
 ## Schema Decisions
 
@@ -139,14 +157,12 @@ The relationship is one-to-many: one genre can have many books, while each book 
 ## API Features
 
 ### Authentication
-
 - User registration.
 - User login.
 - Password hashing with bcrypt.
 - JWT-based authentication.
 
 ### Genre Management
-
 - Create a genre.
 - Retrieve all genres.
 - Retrieve a genre by ID.
@@ -154,7 +170,6 @@ The relationship is one-to-many: one genre can have many books, while each book 
 - Delete a genre.
 
 ### Book Management
-
 - Create a book.
 - Retrieve all books.
 - Retrieve a book by ID.
@@ -177,43 +192,60 @@ The API uses role-based access control:
 
 Protected book operations require a valid JWT access token and the LIBRARIAN role.
 
+### Space Booking
+- Create a space booking.
+- Retrieve bookings belonging to the authenticated user.
+- Validate booking dates.
+- Validate start and end times.
+- Protect booking endpoints using JWT authentication.
+
 ## Frontend Features
 
-The frontend provides an interactive and responsive interface for browsing the library catalog.
-
 ### Book Catalog
-
 - Displays books in reusable book cards.
 - Shows book titles, authors, genres, ISBNs, copy counts, and availability.
 - Uses a responsive grid layout.
 
 ### Search Functionality
-
 - Search books by title or author.
 - Implements debounced search to reduce unnecessary API requests.
 - Updates the displayed books based on search results.
 
 ### Genre Filtering
-
 - Retrieves available genres from the backend.
 - Filters books by selected genre.
 - Supports combining genre filtering with search.
 
 ### Pagination
-
 - Displays books in paginated results.
 - Provides Previous and Next navigation.
 - Resets pagination when search terms or genre selections change.
 
 ### Book Details
-
 - Provides an individual details page for each book.
 - Displays full book information, including description and availability.
 - Uses React Router to navigate between the catalog and book details.
 
-### User Experience
+### Reading List
+- Uses React Context API to manage reading list state.
+- Uses a reducer to handle adding, removing, and clearing books.
+- Persists reading list data in browser localStorage.
+- Displays the reading list count in the navigation bar.
 
-- Loading indicators while fetching books.
+### User Authentication
+- Provides registration and login forms.
+- Connects authentication forms to the backend API.
+- Stores the JWT access token in localStorage after successful login.
+- Uses protected routes to restrict access to authenticated pages.
+
+### Space Booking Interface
+- Provides a form for selecting a space.
+- Accepts booking dates, start times, and end times.
+- Sends booking requests to the backend with JWT authentication.
+- Displays booking success and error messages.
+
+### User Experience
+- Loading indicators while fetching data.
 - Error messages when requests fail.
 - Empty-result messages when no books match the search.
 - Responsive layouts for desktop, tablet, and mobile screens.
@@ -278,8 +310,6 @@ http://localhost:3000
 
 ### 1. Navigate to the client directory
 
-From the project root:
-
 ```bash
 cd client
 ```
@@ -297,8 +327,6 @@ Create a `.env` file inside the `client` directory:
 ```env
 VITE_API_URL=http://localhost:3000
 ```
-
-This variable specifies the URL of the backend API.
 
 ### 4. Start the frontend application
 
@@ -372,6 +400,8 @@ api/docs/postman_collection.json
 ```
 
 It contains requests for authentication, genre management, book management, searching, filtering, and pagination.
+
+Add the booking endpoints to the collection if they are not already included.
 
 ## Author
 
