@@ -21,6 +21,7 @@ model User {
   role      Role     @default(PATRON)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  bookings  SpaceBooking[]
 }
 
 model Genre {
@@ -43,5 +44,17 @@ model Book {
   genreId Int
   genre   Genre @relation(fields: [genreId], references: [id])
 
+  createdAt DateTime @default(now())
+
+}
+
+model SpaceBooking {
+  id        Int      @id @default(autoincrement())
+  space     String
+  date      DateTime @db.Date
+  startTime String
+  endTime   String
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
 }
