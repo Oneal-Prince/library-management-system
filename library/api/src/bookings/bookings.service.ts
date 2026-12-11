@@ -108,4 +108,22 @@ export class BookingsService {
       },
     });
   }
+  // GET ALL BOOKINGS (LIBRARIAN)
+async findAllBookings() {
+  return this.prisma.booking.findMany({
+    include: {
+      space: true,
+      user: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+        },
+      },
+    },
+    orderBy: {
+      date: 'asc',
+    },
+  });
+}
 }
