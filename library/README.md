@@ -6,7 +6,7 @@ The Library Management System is a full-stack application consisting of a REST A
 
 The backend is built with NestJS, Prisma ORM, and PostgreSQL. The frontend is built with React and Vite.
 
-The application manages a library's book catalog, organizes books by genre, provides authentication and role-based access control for patrons and librarians, supports reading list management, and includes a space booking feature.
+The application manages a library's book catalog, organizes books by genre, provides authentication and role-based access control for patrons and librarians, supports reading lists and borrowing requests, calculates late-return fines, and provides library space booking with conflict prevention.
 
 ## Technologies Used
 
@@ -42,6 +42,12 @@ library/
 │   │   ├── books/
 │   │   ├── genres/
 │   │   ├── bookings/
+│   │   ├── borrow-requests/
+│   │   │   ├── dto/
+│   │   │   ├── borrow-requests.controller.ts
+│   │   │   ├── borrow-requests.service.ts
+│   │   │   ├── borrow-requests.module.ts
+│   │   │   └── fine-calculator.ts
 │   │   ├── prisma/
 │   │   ├── app.module.ts
 │   │   └── main.ts
@@ -49,110 +55,83 @@ library/
 │   │   └── postman_collection.json
 │   ├── .env.example
 │   └── package.json
-│
 ├── client/
 │   ├── src/
 │   │   ├── components/
-│   │   │   ├── BookCard.jsx
-│   │   │   ├── BookGrid.jsx
-│   │   │   ├── GenreFilter.jsx
-│   │   │   ├── SearchBar.jsx
-│   │   │   ├── Navbar.jsx
-│   │   │   └── ProtectedRoute.jsx
 │   │   ├── context/
 │   │   │   └── ReadingListContext.jsx
 │   │   ├── pages/
-│   │   │   ├── HomePage.jsx
-│   │   │   ├── BookDetail.jsx
-│   │   │   ├── LoginPage.jsx
-│   │   │   ├── RegisterPage.jsx
-│   │   │   └── SpaceBookingPage.jsx
 │   │   ├── App.jsx
 │   │   ├── main.jsx
 │   │   └── index.css
 │   ├── .env.example
 │   ├── package.json
 │   └── index.html
-│
 └── README.md
 ```
 
 ## Database Models
 
 ### 1. User
+Stores library user information, including name, email, password, and role.
 
-Stores library user information.
-
-Fields include:
-- id
-- name
-- email
-- password
-- role
-- createdAt
-- updatedAt
-
-The Role enum defines two roles:
+The Role enum defines:
 - `PATRON`: A library member.
 - `LIBRARIAN`: A library staff member.
 
-Passwords are hashed using bcrypt before being stored.
+Passwords are hashed using bcrypt before storage.
 
 ### 2. Genre
+Stores book categories such as Fiction, Science, Technology, and History.
 
-Stores book categories, such as Fiction, Science, Technology, and History.
-
-Each genre can contain multiple books.
+One genre can contain multiple books.
 
 ### 3. Book
+Stores book information, including title, author, ISBN, total copies, description, availability, and genre relationship.
 
-Stores information about individual books.
+Each book belongs to one genre through a foreign key.
 
-Fields include:
-- id
-- title
-- author
-- isbn
-- totalCopies
-- description
-- publishedAt
-- available
-- genreId
-- createdAt
+### 4. BorrowRequest
+Stores borrowing requests submitted by authenticated users.
 
-Each book belongs to one genre through the `genreId` foreign key.
+A borrowing request can contain multiple books and has a status managed through the BorrowStatus enum:
+- `PENDING`
+- `APPROVED`
+- `REJECTED`
+- `BORROWED`
+- `RETURNED`
 
-### 4. SpaceBooking
+The model also stores the due date, actual return date, and fine amount.
 
-Stores space booking information for authenticated users.
+### 5. Space
+Stores available library spaces, including:
+- Study Room 1
+- Study Room 2
+- Meeting Room
 
-Fields include:
-- id
-- space
-- date
-- startTime
-- endTime
-- userId
-- createdAt
+### 6. Booking
+Stores reservations made by authenticated users.
 
-Each booking belongs to a user through the `userId` relationship.
+Booking information includes the selected space, date, start time, end time, user, and booking status.
+
+The BookingStatus enum defines:
+- `PENDING`
+- `CONFIRMED`
+- `CANCELLED`
 
 ## Schema Decisions
 
-I chose to create a separate Genre model instead of embedding genre information directly inside the Book model.
+A separate Genre model is used instead of embedding genre information directly inside the Book model.
 
-This follows relational database design principles and avoids unnecessary duplication of genre information.
+Each book stores a `genreId` referencing the Genre table. This creates a one-to-many relationship between genres and books.
 
-Instead of storing the genre name repeatedly in every book record, each book stores a `genreId` that references the Genre table.
+This design provides:
+1. Data consistency.
+2. Reduced duplication.
+3. Referential integrity.
+4. Easier maintenance.
 
-This approach provides several advantages:
-
-1. **Data consistency:** Genre names are maintained in one place.
-2. **Reduced duplication:** Multiple books can reference the same genre.
-3. **Referential integrity:** The foreign key ensures that a book references an existing genre.
-4. **Easy maintenance:** Updating a genre name does not require updating every associated book.
-
-The relationship is one-to-many: one genre can have many books, while each book belongs to one genre.
+Borrow requests and bookings are also modeled separately to maintain clear relationships between users, books, and library spaces.
 
 ## API Features
 
@@ -175,13 +154,28 @@ The relationship is one-to-many: one genre can have many books, while each book 
 - Retrieve a book by ID.
 - Update a book.
 - Delete a book.
-- Search books by title or author.
-- Filter books by genre.
+- Search by title or author.
+- Filter by genre.
 - Paginate book results.
+
+### Borrow Request Management
+- Authenticated patrons can submit borrowing requests containing book IDs.
+- Librarians can retrieve borrowing requests.
+- Librarians can update borrowing request statuses.
+- Due dates and return dates are recorded.
+- Late-return fines are calculated automatically using a reusable fine calculator.
+
+### Space Booking
+- Authenticated users can create space bookings.
+- Users can retrieve their own bookings.
+- Librarians can view all bookings.
+- Booking dates and times are validated.
+- The backend checks for overlapping bookings before creating a reservation.
+- Conflicting reservations are rejected with a conflict response.
 
 ### Authorization
 
-The API uses role-based access control:
+The API uses JWT authentication and role-based access control.
 
 | Operation | Patron | Librarian |
 |---|---|---|
@@ -189,72 +183,54 @@ The API uses role-based access control:
 | Create books | Denied | Allowed |
 | Update books | Denied | Allowed |
 | Delete books | Denied | Allowed |
-
-Protected book operations require a valid JWT access token and the LIBRARIAN role.
-
-### Space Booking
-- Create a space booking.
-- Retrieve bookings belonging to the authenticated user.
-- Validate booking dates.
-- Validate start and end times.
-- Protect booking endpoints using JWT authentication.
+| Create borrowing requests | Allowed | Allowed |
+| View all borrowing requests | Denied | Allowed |
+| Update borrowing requests | Denied | Allowed |
+| Create bookings | Allowed | Allowed |
+| View all bookings | Denied | Allowed |
 
 ## Frontend Features
 
 ### Book Catalog
 - Displays books in reusable book cards.
-- Shows book titles, authors, genres, ISBNs, copy counts, and availability.
+- Shows book information and availability.
 - Uses a responsive grid layout.
 
-### Search Functionality
-- Search books by title or author.
-- Implements debounced search to reduce unnecessary API requests.
-- Updates the displayed books based on search results.
-
-### Genre Filtering
-- Retrieves available genres from the backend.
-- Filters books by selected genre.
-- Supports combining genre filtering with search.
+### Search and Filtering
+- Searches books by title or author.
+- Uses debounced search.
+- Filters books by genre.
 
 ### Pagination
-- Displays books in paginated results.
+- Displays paginated results.
 - Provides Previous and Next navigation.
-- Resets pagination when search terms or genre selections change.
 
 ### Book Details
-- Provides an individual details page for each book.
-- Displays full book information, including description and availability.
-- Uses React Router to navigate between the catalog and book details.
+- Displays individual book information.
+- Uses React Router for navigation.
 
 ### Reading List
-- Uses React Context API to manage reading list state.
-- Uses a reducer to handle adding, removing, and clearing books.
-- Persists reading list data in browser localStorage.
+- Uses React Context API and a reducer.
+- Supports adding and removing books.
+- Supports clearing the reading list.
+- Persists reading list data using localStorage.
 - Displays the reading list count in the navigation bar.
 
 ### User Authentication
 - Provides registration and login forms.
 - Connects authentication forms to the backend API.
 - Stores the JWT access token in localStorage after successful login.
-- Uses protected routes to restrict access to authenticated pages.
+- Uses protected routes for authenticated pages.
 
 ### Space Booking Interface
-- Provides a form for selecting a space.
-- Accepts booking dates, start times, and end times.
-- Sends booking requests to the backend with JWT authentication.
-- Displays booking success and error messages.
-
-### User Experience
-- Loading indicators while fetching data.
-- Error messages when requests fail.
-- Empty-result messages when no books match the search.
-- Responsive layouts for desktop, tablet, and mobile screens.
+- Allows users to select a library space.
+- Accepts booking dates and times.
+- Submits booking requests with JWT authentication.
+- Displays success and error messages.
 
 ## Database Setup
 
 ### 1. Install dependencies
-
-Navigate to the API directory:
 
 ```bash
 cd api
@@ -263,16 +239,16 @@ npm install
 
 ### 2. Configure environment variables
 
-Create a `.env` file inside the `api` directory.
+Create an `.env` file inside the `api` directory using `.env.example` as a reference.
 
-Use `.env.example` as a reference and configure:
+Configure:
 
 ```env
 DATABASE_URL="your_postgresql_connection_string"
 JWT_SECRET="your_secure_jwt_secret"
 ```
 
-Do not commit your real `.env` file or credentials to Git.
+Do not commit real credentials or `.env` files to Git.
 
 ### 3. Run database migrations
 
@@ -292,9 +268,9 @@ npx prisma generate
 npx prisma db seed
 ```
 
-The seed script populates the database with at least four genres and fifteen books.
+The seed script creates four genres, sixteen books, and three library booking spaces.
 
-### 6. Start the backend application
+### 6. Start the backend
 
 ```bash
 npm run start:dev
@@ -302,9 +278,7 @@ npm run start:dev
 
 The API runs at:
 
-```text
-http://localhost:3000
-```
+`http://localhost:3000`
 
 ## Frontend Setup
 
@@ -328,7 +302,7 @@ Create a `.env` file inside the `client` directory:
 VITE_API_URL=http://localhost:3000
 ```
 
-### 4. Start the frontend application
+### 4. Start the frontend
 
 ```bash
 npm run dev
@@ -336,72 +310,52 @@ npm run dev
 
 The frontend runs at:
 
-```text
-http://localhost:5173
-```
+`http://localhost:5173`
 
 ## Running the Full Application
 
-To run the complete application:
-
 1. Start PostgreSQL.
-2. Start the NestJS backend in one terminal.
-3. Start the React frontend in another terminal.
+2. Start the NestJS backend.
+3. Start the React frontend.
 4. Open `http://localhost:5173` in your browser.
 
-Backend terminal:
+## Testing and Production Build
+
+Run backend tests:
 
 ```bash
 cd api
-npm run start:dev
+npm test
 ```
-
-Frontend terminal:
-
-```bash
-cd client
-npm run dev
-```
-
-## Production Build
 
 Build the backend:
 
 ```bash
-cd api
 npm run build
 ```
 
 Build the frontend:
 
 ```bash
-cd client
+cd ../client
 npm run build
 ```
-
-The frontend production files are generated in the `client/dist` directory.
-
-## Prisma vs Document Databases
-
-One difference between Prisma with PostgreSQL and a document database is how relationships are represented.
-
-In Prisma with PostgreSQL, related information can be stored in separate tables and connected using foreign keys and relations.
-
-In a document database such as MongoDB, related information can instead be embedded inside documents.
-
-For this project, relational models make it easier to maintain consistent genre information and manage relationships between books and genres.
 
 ## API Testing
 
 The Postman collection is available at:
 
-```text
-api/docs/postman_collection.json
-```
+`api/docs/postman_collection.json`
 
-It contains requests for authentication, genre management, book management, searching, filtering, and pagination.
+It can be used to test authentication, genre management, book management, borrowing requests, and space bookings. Ensure the collection includes the latest borrowing and booking endpoints.
 
-Add the booking endpoints to the collection if they are not already included.
+## Prisma and Relational Databases
+
+Prisma with PostgreSQL uses relational tables, foreign keys, and defined relationships to maintain data consistency.
+
+Unlike document databases such as MongoDB, which can embed related information inside documents, relational databases organize related information into separate tables.
+
+For this project, relational modeling supports consistent genre information and relationships between users, books, borrowing requests, and bookings.
 
 ## Author
 
