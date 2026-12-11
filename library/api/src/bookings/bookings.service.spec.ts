@@ -1,16 +1,18 @@
-import { Test, TestingModule } from '@nestjs/testing';
+
 import { BookingsService } from './bookings.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
 
 describe('BookingsService', () => {
-  let service: BookingsService;
+  const mockPrismaService = {
+    spaceBooking: {
+      create: vi.fn(),
+      findMany: vi.fn(),
+    },
+  };
 
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [BookingsService],
-    }).compile();
-
-    service = module.get<BookingsService>(BookingsService);
-  });
+  const service = new BookingsService(
+    mockPrismaService as unknown as PrismaService,
+  );
 
   it('should be defined', () => {
     expect(service).toBeDefined();
