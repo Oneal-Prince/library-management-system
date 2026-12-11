@@ -2,10 +2,13 @@
 import {
   Injectable,
   BadRequestException,
+  ConflictException,
+  NotFoundException,
 } from '@nestjs/common';
 
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateBookingDto } from './dto/create-booking.dto.js';
+import { BookingStatus } from '@prisma/client';
 
 @Injectable()
 export class BookingsService {
@@ -13,40 +16,93 @@ export class BookingsService {
 
   // CREATE A BOOKING
   async create(userId: number, dto: CreateBookingDto) {
-    // Validate that the end time is later than the start time
+    // Validate booking time
     if (dto.endTime <= dto.startTime) {
       throw new BadRequestException(
         'End time must be later than start time',
       );
     }
 
-    // Validate that the booking date is not in the past
+    // Validate booking date
     const bookingDate = new Date(`${dto.date}T00:00:00`);
 
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    if (Number.isNaN(bookingDate.getTime()) || bookingDate < today) {
+    if (
+      Number.isNaN(bookingDate.getTime()) ||
+      bookingDate < today
+    ) {
       throw new BadRequestException(
         'Booking date cannot be in the past',
       );
     }
 
-    return this.prisma.spaceBooking.create({
+    // Check whether the space exists
+    const space = await this.prisma.space.findUnique({
+      where: { id: dto.spaceId },
+    });
+
+    if (!space) {
+      throw new NotFoundException('Space not found');
+    }
+
+    // Check for overlapping bookings
+    const conflictingBooking =
+      await this.prisma.booking.findFirst({
+        where: {
+          spaceId: dto.spaceId,
+          date: bookingDate,
+          status: {
+            in: [
+              BookingStatus.PENDING,
+              BookingStatus.CONFIRMED,
+            ],
+          },
+          startTime: {
+            lt: dto.endTime,
+          },
+          endTime: {
+            gt: dto.startTime,
+          },
+        },
+      });
+
+    if (conflictingBooking) {
+      throw new ConflictException(
+        'This space is already booked for the selected time',
+      );
+    }
+
+    // Create the booking
+    return this.prisma.booking.create({
       data: {
-        space: dto.space,
+        userId,
+        spaceId: dto.spaceId,
         date: bookingDate,
         startTime: dto.startTime,
         endTime: dto.endTime,
-        userId,
+      },
+      include: {
+        space: true,
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+          },
+        },
       },
     });
   }
 
   // GET BOOKINGS FOR THE LOGGED-IN USER
   async findAll(userId: number) {
-    return this.prisma.spaceBooking.findMany({
+    return this.prisma.booking.findMany({
       where: { userId },
+      include: {
+        space: true,
+      },
       orderBy: {
         date: 'asc',
       },

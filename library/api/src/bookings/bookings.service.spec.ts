@@ -4,7 +4,11 @@ import { PrismaService } from '../prisma/prisma.service.js';
 
 describe('BookingsService', () => {
   const mockPrismaService = {
-    spaceBooking: {
+    space: {
+      findUnique: vi.fn(),
+    },
+    booking: {
+      findFirst: vi.fn(),
       create: vi.fn(),
       findMany: vi.fn(),
     },

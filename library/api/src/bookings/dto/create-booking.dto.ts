@@ -1,15 +1,16 @@
 
 import {
-  IsString,
-  IsNotEmpty,
+  IsInt,
   IsDateString,
+  IsString,
   Matches,
+  Min,
 } from 'class-validator';
 
 export class CreateBookingDto {
-  @IsString()
-  @IsNotEmpty()
-  space!: string;
+  @IsInt()
+  @Min(1)
+  spaceId!: number;
 
   @IsDateString()
   date!: string;
