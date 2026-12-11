@@ -155,6 +155,22 @@ async function main() {
   console.log('Seed completed successfully.');
   console.log(`Genres created or reused: ${genreNames.length}`);
   console.log(`Books created or updated: ${books.length}`);
+    // Create or reuse booking spaces.
+  const spaces = [
+    'Study Room 1',
+    'Study Room 2',
+    'Meeting Room',
+  ];
+
+  for (const name of spaces) {
+    await prisma.space.upsert({
+      where: { name },
+      update: {},
+      create: { name },
+    });
+  }
+
+  console.log(`Booking spaces created or reused: ${spaces.length}`);
 }
 
 main()
